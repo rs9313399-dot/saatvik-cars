@@ -1,7 +1,23 @@
 import type { Car } from '@/lib/types';
 import { formatKM, formatPrice, parseImages } from '@/lib/helpers';
 
-export function buildCarShareText(car: Car): string {
+export type CarShareInput = Pick<
+  Car,
+  | 'name'
+  | 'year'
+  | 'price'
+  | 'fuelType'
+  | 'transmission'
+  | 'kmDriven'
+  | 'ownerType'
+  | 'rto'
+  | 'insurance'
+  | 'location'
+  | 'contactPhone'
+  | 'images'
+>;
+
+export function buildCarShareText(car: CarShareInput): string {
   const lines = [
     `🚗 *${car.year} ${car.name}*`,
     `💰 Price: *${formatPrice(car.price)}*`,
@@ -24,7 +40,7 @@ export function buildCarShareText(car: Car): string {
 }
 
 export async function shareCarToWhatsApp(
-  car: Car,
+  car: CarShareInput,
 ): Promise<'shared' | 'fallback' | 'cancelled'> {
   const text = buildCarShareText(car);
   const imageUrls = parseImages(car.images).slice(0, 5);

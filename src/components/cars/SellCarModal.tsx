@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Car, Upload, Check, Shield, Lock, Loader2 } from 'lucide-react';
+import { X, Car, Upload, Check, Shield, Lock, Loader2, Share2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
@@ -1096,24 +1096,54 @@ export default function SellCarModal() {
                   Next Step
                 </Button>
               ) : (
-                <Button
-                  type="submit"
-                  disabled={submitting}
-                  className="bg-[#D7B56D] text-[#0A0A0A] font-bold hover:bg-[#E7C77B] disabled:opacity-60"
-                  onClick={handleSubmit}
-                >
-                  {submitting ? (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting}
+                    aria-label="Share on WhatsApp"
+                    className="whitespace-nowrap border-emerald-500/30 px-2 text-xs text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 sm:px-4 sm:text-sm"
+                    onClick={() => {
+                      void shareCarToWhatsApp({
+                        name: `${form.brand} ${form.model}`,
+                        year: parseInt(form.year, 10),
+                        price: parseInt(form.price, 10),
+                        fuelType: form.fuelType,
+                        transmission: form.transmission,
+                        kmDriven: parseInt(form.kmDriven || '0', 10),
+                        ownerType: form.ownerType,
+                        rto: form.rto,
+                        insurance: form.insurance,
+                        location: form.location,
+                        contactPhone: form.contactPhone,
+                        images: uploadedImages.map((image) => image.preview),
+                      });
+                    }}
+                  >
                     <span className="flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      {uploading ? 'Uploading Photos...' : 'Listing Car...'}
+                      <Share2 className="h-4 w-4" aria-hidden="true" />
+                      Share on WhatsApp
                     </span>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <Check className="h-4 w-4" />
-                      List My Car
-                    </span>
-                  )}
-                </Button>
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={submitting}
+                    className="bg-[#D7B56D] text-[#0A0A0A] font-bold hover:bg-[#E7C77B] disabled:opacity-60"
+                    onClick={handleSubmit}
+                  >
+                    {submitting ? (
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                        {uploading ? 'Uploading Photos...' : 'Listing Car...'}
+                      </span>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <Check className="h-4 w-4" />
+                        List My Car
+                      </span>
+                    )}
+                  </Button>
+                </div>
               )}
             </div>
 
