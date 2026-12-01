@@ -1,22 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { checkAuth } from '@/lib/auth';
-
-function parseStoredImages(images: string | null | undefined): string[] {
-  if (!images) return [];
-  try {
-    const parsed = JSON.parse(images);
-    return Array.isArray(parsed) ? parsed.filter((src) => typeof src === 'string' && src.trim().length > 0) : [];
-  } catch {
-    return [];
-  }
-}
-
-function normalizeImageInput(images: unknown): string[] {
-  return Array.isArray(images)
-    ? images.filter((src) => typeof src === 'string' && src.trim().length > 0)
-    : [];
-}
+import { getAuthenticatedAdmin } from '@/lib/auth';
+import { getCarStatus, isCarStatus, parseImagePaths, parseStoredImagePaths, recordCarStatusChange } from '@/lib/inventory';
+import type { CarStatus } from '@/lib/types';
 
 // GET /api/cars/[id] - Get single car by ID or slug, increment views
 export async function GET(
@@ -46,7 +32,7 @@ export async function GET(
     return NextResponse.json({
       car: {
         ...car,
-        images: car.images ? JSON.parse(car.images) : [],
+        images: parseStoredImagePaths(car.images),
         views: car.views + 1,
       },
     });
@@ -65,8 +51,8 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authenticated = await checkAuth(request);
-    if (!authenticated) {
+    const admin = await getAuthenticatedAdmin(request);
+    if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -78,22 +64,48 @@ export async function PUT(
       return NextResponse.json({ error: 'Car not found' }, { status: 404 });
     }
 
+    if (body.active !== undefined && typeof body.active !== 'boolean') {
+      return NextResponse.json({ error: 'Active must be a boolean.' }, { status: 400 });
+    }
+    const requestedStatus = body.status;
+    if (requestedStatus !== undefined && !isCarStatus(requestedStatus)) {
+      return NextResponse.json({ error: 'Invalid vehicle status.' }, { status: 400 });
+    }
+    if (body.statusNote !== undefined && (typeof body.statusNote !== 'string' || body.statusNote.length > 500)) {
+      return NextResponse.json({ error: 'Status note must be 500 characters or fewer.' }, { status: 400 });
+    }
+    const parsedImages = body.images === undefined ? undefined : parseImagePaths(body.images);
+    if (parsedImages === null) {
+      return NextResponse.json(
+        { error: 'Images must contain no more than 20 valid image paths.' },
+        { status: 400 },
+      );
+    }
+    const submittedImages = parsedImages;
+
     const updateData: Record<string, unknown> = {};
 
     const allowedFields = [
       'name', 'brand', 'model', 'year', 'price', 'fuelType',
       'transmission', 'kmDriven', 'ownerType', 'location',
       'description', 'tags', 'contactPhone', 'carNumber', 'color', 'insurance', 'rto', 'sunroof', 'finance', 'bodyType', 'images', 'active',
+      'status',
     ];
 
     for (const field of allowedFields) {
       if (body[field] !== undefined) {
         if (field === 'year' || field === 'price' || field === 'kmDriven') {
-          updateData[field] = parseInt(String(body[field]), 10);
+          const value = Number(body[field]);
+          if (!Number.isSafeInteger(value) || value < 0) {
+            return NextResponse.json({ error: `${field} must be a non-negative integer.` }, { status: 400 });
+          }
+          updateData[field] = value;
         } else if (field === 'images') {
-          updateData[field] = JSON.stringify(body[field]);
+          updateData[field] = JSON.stringify(submittedImages);
         } else if (field === 'active') {
-          updateData[field] = Boolean(body[field]);
+          updateData[field] = body[field];
+        } else if (field === 'status') {
+          updateData[field] = body[field];
         } else if (field === 'tags') {
           // Handle tags as array or string
           if (Array.isArray(body[field])) {
@@ -107,16 +119,38 @@ export async function PUT(
       }
     }
 
-    const nextImages = body.images !== undefined
-      ? normalizeImageInput(body.images)
-      : parseStoredImages(existingCar.images);
-    const nextActive = body.active !== undefined ? Boolean(body.active) : existingCar.active;
+    const nextImages = submittedImages !== undefined
+      ? submittedImages
+      : parseStoredImagePaths(existingCar.images);
+    if (!nextImages) {
+      return NextResponse.json({ error: 'Images must contain no more than 20 valid image paths.' }, { status: 400 });
+    }
+    const currentStatus = getCarStatus(existingCar.status, existingCar.active);
+    const statusChanged = body.status !== undefined || body.active !== undefined;
+    const nextStatus: CarStatus = requestedStatus !== undefined
+      ? requestedStatus
+      : body.active !== undefined
+        ? body.active ? 'available' : 'archived'
+        : currentStatus;
+    const nextActive = nextStatus === 'available' || nextStatus === 'reserved';
+    const removesLastPhoto = Array.isArray(submittedImages)
+      && submittedImages.length === 0
+      && parseStoredImagePaths(existingCar.images).length > 0;
 
-    if (nextActive && nextImages.length === 0) {
+    if (
+      nextActive &&
+      nextImages.length === 0 &&
+      ((statusChanged && nextStatus !== currentStatus) || removesLastPhoto)
+    ) {
       return NextResponse.json(
         { error: 'Please upload real car photos before publishing this listing.' },
         { status: 400 }
       );
+    }
+
+    if (statusChanged) {
+      updateData.status = nextStatus;
+      updateData.active = nextActive;
     }
 
     // Regenerate slug if name changed
@@ -137,15 +171,30 @@ export async function PUT(
       updateData.slug = slug;
     }
 
-    const car = await db.car.update({
-      where: { id },
-      data: updateData,
+    const car = await db.$transaction(async (transaction) => {
+      const updated = await transaction.car.update({
+        where: { id },
+        data: updateData,
+      });
+      if (statusChanged && nextStatus !== currentStatus) {
+        await recordCarStatusChange(transaction, {
+          carId: id,
+          adminId: admin.id,
+          fromStatus: currentStatus,
+          toStatus: nextStatus,
+          note: typeof body.statusNote === 'string' ? body.statusNote : '',
+        });
+      }
+      await transaction.adminActivity.create({
+        data: { adminId: admin.id, action: 'car.updated', entityType: 'car', entityId: updated.id },
+      });
+      return updated;
     });
 
     return NextResponse.json({
       car: {
         ...car,
-        images: car.images ? JSON.parse(car.images) : [],
+        images: parseStoredImagePaths(car.images),
       },
     });
   } catch (error) {
@@ -163,8 +212,8 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authenticated = await checkAuth(request);
-    if (!authenticated) {
+    const admin = await getAuthenticatedAdmin(request);
+    if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -175,9 +224,26 @@ export async function DELETE(
       return NextResponse.json({ error: 'Car not found' }, { status: 404 });
     }
 
-    await db.car.delete({ where: { id } });
+    await db.$transaction(async (transaction) => {
+      await transaction.car.update({
+        where: { id },
+        data: { active: false, status: 'archived' },
+      });
+      if (getCarStatus(existingCar.status, existingCar.active) !== 'archived') {
+        await recordCarStatusChange(transaction, {
+          carId: id,
+          adminId: admin.id,
+          fromStatus: getCarStatus(existingCar.status, existingCar.active),
+          toStatus: 'archived',
+          note: 'Archived from inventory',
+        });
+      }
+      await transaction.adminActivity.create({
+        data: { adminId: admin.id, action: 'car.archived', entityType: 'car', entityId: id },
+      });
+    });
 
-    return NextResponse.json({ success: true, message: 'Car deleted' });
+    return NextResponse.json({ success: true, message: 'Car archived' });
   } catch (error) {
     console.error('Car delete error:', error);
     return NextResponse.json(
@@ -193,19 +259,30 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const authenticated = await checkAuth(request);
-    if (!authenticated) {
+    const admin = await getAuthenticatedAdmin(request);
+    if (!admin) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
     const { id } = await params;
     const body = await request.json();
 
-    if (body.active === undefined || body.active === null) {
+    if ((body.active === undefined || body.active === null) && body.status === undefined) {
       return NextResponse.json(
-        { error: 'active field is required' },
+        { error: 'active or status field is required' },
         { status: 400 }
       );
+    }
+
+    if (body.active !== undefined && typeof body.active !== 'boolean') {
+      return NextResponse.json({ error: 'Active must be a boolean.' }, { status: 400 });
+    }
+    const requestedStatus = body.status;
+    if (requestedStatus !== undefined && !isCarStatus(requestedStatus)) {
+      return NextResponse.json({ error: 'Invalid vehicle status.' }, { status: 400 });
+    }
+    if (body.statusNote !== undefined && (typeof body.statusNote !== 'string' || body.statusNote.length > 500)) {
+      return NextResponse.json({ error: 'Status note must be 500 characters or fewer.' }, { status: 400 });
     }
 
     const existingCar = await db.car.findUnique({ where: { id } });
@@ -213,22 +290,43 @@ export async function PATCH(
       return NextResponse.json({ error: 'Car not found' }, { status: 404 });
     }
 
-    if (Boolean(body.active) && parseStoredImages(existingCar.images).length === 0) {
+    const currentStatus = getCarStatus(existingCar.status, existingCar.active);
+    const status: CarStatus = requestedStatus !== undefined
+      ? requestedStatus
+      : body.active ? 'available' : 'archived';
+    const active = status === 'available' || status === 'reserved';
+
+    if (active && status !== currentStatus && parseStoredImagePaths(existingCar.images).length === 0) {
       return NextResponse.json(
         { error: 'Please upload real car photos before publishing this listing.' },
         { status: 400 }
       );
     }
 
-    const car = await db.car.update({
-      where: { id },
-      data: { active: Boolean(body.active) },
+    const car = await db.$transaction(async (transaction) => {
+      const updated = await transaction.car.update({
+        where: { id },
+        data: { active, status },
+      });
+      if (status !== currentStatus) {
+        await recordCarStatusChange(transaction, {
+          carId: id,
+          adminId: admin.id,
+          fromStatus: currentStatus,
+          toStatus: status,
+          note: typeof body.statusNote === 'string' ? body.statusNote : '',
+        });
+      }
+      await transaction.adminActivity.create({
+        data: { adminId: admin.id, action: 'car.status_changed', entityType: 'car', entityId: id },
+      });
+      return updated;
     });
 
     return NextResponse.json({
       car: {
         ...car,
-        images: car.images ? JSON.parse(car.images) : [],
+        images: parseStoredImagePaths(car.images),
       },
     });
   } catch (error) {

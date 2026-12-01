@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
 import Navbar from '@/components/cars/Navbar';
@@ -14,17 +15,23 @@ import BlogSection from '@/components/cars/BlogSection';
 import FAQSection from '@/components/cars/FAQSection';
 import CTA from '@/components/cars/CTA';
 import Footer from '@/components/cars/Footer';
-import SellCarModal from '@/components/cars/SellCarModal';
-import SellValuationModal from '@/components/cars/SellValuationModal';
-import AdminLoginModal from '@/components/cars/AdminLoginModal';
-import AdminPanel from '@/components/cars/AdminPanel';
-import WishlistDrawer from '@/components/cars/WishlistDrawer';
 import LiveChatWidget from '@/components/cars/LiveChatWidget';
-import SeoBreadcrumbs from '@/components/cars/SeoBreadcrumbs';
 import { checkAuth } from '@/lib/api';
+
+const SellCarModal = dynamic(() => import('@/components/cars/SellCarModal'), { ssr: false });
+const SellValuationModal = dynamic(() => import('@/components/cars/SellValuationModal'), { ssr: false });
+const AdminLoginModal = dynamic(() => import('@/components/cars/AdminLoginModal'), { ssr: false });
+const AdminPanel = dynamic(() => import('@/components/cars/AdminPanel'), { ssr: false });
+const WishlistDrawer = dynamic(() => import('@/components/cars/WishlistDrawer'), { ssr: false });
 
 export default function Home() {
   const { hydrate } = useStore();
+  const sellModalOpen = useStore((state) => state.sellModalOpen);
+  const sellValuationOpen = useStore((state) => state.sellValuationOpen);
+  const loginModalOpen = useStore((state) => state.loginModalOpen);
+  const adminPanelOpen = useStore((state) => state.adminPanelOpen);
+  const isAdmin = useStore((state) => state.isAdmin);
+  const wishlistOpen = useStore((state) => state.wishlistOpen);
 
   useEffect(() => {
     hydrate();
@@ -47,13 +54,12 @@ export default function Home() {
         <CTA />
       </main>
       <Footer />
-      <SellCarModal />
-      <SellValuationModal />
-      <AdminLoginModal />
-      <AdminPanel />
-      <WishlistDrawer />
+      {sellModalOpen && <SellCarModal />}
+      {sellValuationOpen && <SellValuationModal />}
+      {loginModalOpen && <AdminLoginModal />}
+      {adminPanelOpen && isAdmin && <AdminPanel />}
+      {wishlistOpen && <WishlistDrawer />}
       <LiveChatWidget />
-      <SeoBreadcrumbs />
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { cookies } from 'next/headers';
 import { db } from '@/lib/db';
 
-export async function checkAuth(request?: Request): Promise<boolean> {
+export async function getAuthenticatedAdmin(request?: Request) {
   const cookieHeader = request?.headers.get('cookie') || '';
   const requestToken = cookieHeader
     .split(';')
@@ -19,7 +19,13 @@ export async function checkAuth(request?: Request): Promise<boolean> {
     cookieStore?.get('admin_token')?.value ||
     cookieStore?.get('admin-token')?.value;
 
-  if (!token) return false;
-  const admin = await db.admin.findFirst({ where: { token } });
-  return !!admin;
+  if (!token) return null;
+  return db.admin.findFirst({
+    where: { token },
+    select: { id: true, username: true },
+  });
+}
+
+export async function checkAuth(request?: Request): Promise<boolean> {
+  return Boolean(await getAuthenticatedAdmin(request));
 }

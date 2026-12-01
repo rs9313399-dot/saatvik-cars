@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
 import { useStore } from '@/lib/store';
 import { createCar, uploadImages } from '@/lib/api';
+import { shareCarToWhatsApp } from '@/lib/whatsappShare';
 import {
   ALL_BRANDS,
   CAR_COLORS,
@@ -349,11 +350,15 @@ export default function SellCarModal() {
           active: true,
         };
 
-        await createCar(carData);
+        const createdCar = await createCar(carData);
 
         toast.success('Car Listed Successfully!', {
           description: `${form.brand} ${form.model} has been published and is now visible in the listings.`,
-          duration: 4000,
+          duration: 15000,
+          action: {
+            label: 'Share on WhatsApp',
+            onClick: () => { void shareCarToWhatsApp(createdCar); },
+          },
         });
 
         // Trigger refresh of car lists across the app

@@ -24,10 +24,10 @@ export default function CTA() {
     <section id="contact" className="bg-[#0D0F12] py-14">
       <div className="mx-auto max-w-3xl px-4 text-center sm:px-6 lg:px-8">
         <h2 className="text-3xl font-bold leading-tight text-white sm:text-4xl">
-          Visit Saatvik Cars in <span className="text-[#D7B56D]">Bilaspur</span>
+          Visit Saatvik Cars in <span className="text-[#D7B56D]">Raipur</span>
         </h2>
         <p className="mx-auto mt-4 max-w-xl text-sm leading-relaxed text-slate-400 sm:text-base">
-          Find us at Plot 14, Industrial Area, Bilaspur, Chhattisgarh 495001.
+          Find us at Plot 14, Industrial Area, Raipur, Chhattisgarh.
           Contact us to confirm a listing is available before you visit.
         </p>
 
@@ -76,7 +76,7 @@ export default function CTA() {
 
         <p className="mt-4 inline-flex items-center gap-2 text-xs text-slate-500">
           <MapPin className="h-3.5 w-3.5" aria-hidden="true" />
-          Bilaspur, Chhattisgarh
+          Raipur, Chhattisgarh
         </p>
       </div>
     </section>

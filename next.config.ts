@@ -1,5 +1,22 @@
 import type { NextConfig } from "next";
 
+const storageEndpoint = process.env.AWS_ENDPOINT_URL_S3;
+const storageImagePatterns = storageEndpoint
+  ? (() => {
+      const endpoint = new URL(storageEndpoint);
+      if (endpoint.protocol !== 'http:' && endpoint.protocol !== 'https:') {
+        throw new Error('AWS_ENDPOINT_URL_S3 must use HTTP or HTTPS.');
+      }
+
+      return [{
+        protocol: endpoint.protocol === 'https:' ? 'https' as const : 'http' as const,
+        hostname: endpoint.hostname,
+        ...(endpoint.port ? { port: endpoint.port } : {}),
+        pathname: `${endpoint.pathname.replace(/\/+$/, '')}/car-images/**`,
+      }];
+    })()
+  : [];
+
 const nextConfig: NextConfig = {
   output: "standalone",
   turbopack: {
@@ -11,6 +28,7 @@ const nextConfig: NextConfig = {
     remotePatterns: [
       { protocol: 'https', hostname: 'images.unsplash.com' },
       { protocol: 'https', hostname: '**.unsplash.com' },
+      ...storageImagePatterns,
     ],
   },
   headers: async () => [

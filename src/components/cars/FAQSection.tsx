@@ -16,7 +16,7 @@ const faqs: FAQ[] = [
   },
   {
     q: 'Where can I view a car?',
-    a: 'Contact Saatvik Cars to arrange a showroom visit in Bilaspur and confirm the car is available to see.',
+    a: 'Contact Saatvik Cars to arrange a showroom visit in Raipur and confirm the car is available to see.',
   },
   {
     q: 'Can I ask about a test drive?',

@@ -107,7 +107,7 @@ export default function Footer() {
             {/* Tagline */}
             <p className="text-sm leading-relaxed text-slate-500">
               A unit of <span className="text-slate-400">Tarang Marketing</span>.
-              Used car listings in Bilaspur. Contact us to confirm availability.
+              Used car listings in Raipur. Contact us to confirm availability.
             </p>
 
             {/* Social icons */}

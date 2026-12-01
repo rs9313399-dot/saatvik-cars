@@ -4,9 +4,7 @@ import { motion } from 'framer-motion';
 import { Building2, MapPin, Phone, Mail, Navigation } from 'lucide-react';
 import { BUSINESS } from '@/lib/business';
 
-// Full showroom address (BUSINESS.address is just the state - this is the specific location)
-const FULL_ADDRESS = 'Plot 14, Industrial Area, Bilaspur, Chhattisgarh 495001, India';
-const MAPS_QUERY = encodeURIComponent('Saatvik Cars Tarang Marketing Bilaspur Chhattisgarh');
+const MAPS_QUERY = encodeURIComponent('Saatvik Cars Tarang Marketing Raipur Chhattisgarh');
 const MAPS_DIR_URL = `https://www.google.com/maps/dir/?api=1&destination=${MAPS_QUERY}`;
 const MAPS_EMBED = `https://www.google.com/maps?q=${MAPS_QUERY}&output=embed`;
 
@@ -31,7 +29,7 @@ export default function AboutSection() {
               {BUSINESS.legalName}
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-slate-400" suppressHydrationWarning>
-              Saatvik Cars operates under Tarang Marketing in Bilaspur, Chhattisgarh.
+              Saatvik Cars operates under Tarang Marketing in Raipur, Chhattisgarh.
               Browse the current listings and contact us to confirm a car&apos;s
               availability before visiting.
             </p>
@@ -42,7 +40,7 @@ export default function AboutSection() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#D7B56D]" />
                 <div>
                   <p className="text-xs font-medium text-slate-300" suppressHydrationWarning>Location</p>
-                  <p className="text-xs text-slate-500" suppressHydrationWarning>{FULL_ADDRESS}</p>
+                  <p className="text-xs text-slate-500" suppressHydrationWarning>{BUSINESS.address}</p>
                 </div>
               </div>
               <div className="flex items-start gap-2.5">

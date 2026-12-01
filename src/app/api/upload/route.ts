@@ -4,6 +4,7 @@ import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAuth } from '@/lib/auth';
 import { CAR_IMAGES_BUCKET, getPublicImageUrl, getStorageClient } from '@/lib/storage';
+import { MAX_CAR_IMAGE_SIZE_BYTES } from '@/lib/inventory';
 
 const IMAGE_EXTENSIONS: Record<string, string> = {
   'image/jpeg': 'jpg',
@@ -19,9 +20,17 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const contentType = body?.contentType;
-    if (typeof contentType !== 'string' || !IMAGE_EXTENSIONS[contentType]) {
+    const size = body?.size;
+    if (
+      typeof contentType !== 'string' ||
+      !IMAGE_EXTENSIONS[contentType] ||
+      typeof size !== 'number' ||
+      !Number.isSafeInteger(size) ||
+      size < 1 ||
+      size > MAX_CAR_IMAGE_SIZE_BYTES
+    ) {
       return NextResponse.json(
-        { error: 'Use a JPEG, PNG, or WebP image.' },
+        { error: 'Use a JPEG, PNG, or WebP image no larger than 8 MB.' },
         { status: 400 },
       );
     }
@@ -33,6 +42,7 @@ export async function POST(request: NextRequest) {
         Bucket: CAR_IMAGES_BUCKET,
         Key: objectPath,
         ContentType: contentType,
+        ContentLength: size,
       }),
       { expiresIn: 300 },
     );

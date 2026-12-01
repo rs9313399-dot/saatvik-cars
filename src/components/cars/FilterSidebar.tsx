@@ -7,10 +7,10 @@ import { useStore, type CarFilters } from '@/lib/store';
 import { ALL_BRANDS } from '@/lib/business';
 import { formatPrice, formatKM } from '@/lib/helpers';
 import { toast } from 'sonner';
-import type { Car } from '@/lib/types';
 
 interface FilterSidebarProps {
-  cars: Car[];
+  models: string[];
+  locations: string[];
 }
 
 const FUEL_OPTIONS = ['Petrol', 'Diesel', 'CNG', 'Electric', 'Hybrid'];
@@ -21,10 +21,9 @@ const TAG_OPTIONS = [
   { value: 'urgent', label: 'Urgent' },
   { value: 'best_deal', label: 'Best Deal' },
 ];
-const PRICE_STEPS = [0, 500000, 1000000, 1500000, 2000000, 3000000, 5000000, 10000000];
 const KM_STEPS = [0, 10000, 20000, 30000, 50000, 80000, 100000];
 const CURRENT_YEAR = new Date().getFullYear();
-const YEAR_OPTIONS = Array.from({ length: CURRENT_YEAR - 2014 }, (_, i) => CURRENT_YEAR - i);
+const YEAR_OPTIONS = Array.from({ length: CURRENT_YEAR - 1989 }, (_, i) => CURRENT_YEAR - i);
 
 /** Toggle a value inside a comma-separated multi-select filter string. */
 function toggleMulti(current: string | undefined, value: string): string | undefined {
@@ -37,35 +36,31 @@ function toggleMulti(current: string | undefined, value: string): string | undef
 
 function isActive(filters: CarFilters): boolean {
   return Boolean(
-    filters.brand || filters.fuelType || filters.transmission || filters.ownerType ||
+    filters.brand || filters.model || filters.fuelType || filters.transmission || filters.ownerType ||
     filters.location || filters.tags ||
     filters.minPrice !== undefined || filters.maxPrice !== undefined ||
-    filters.maxKm !== undefined || filters.minYear !== undefined || filters.maxYear !== undefined ||
+    filters.minKm !== undefined || filters.maxKm !== undefined || filters.minYear !== undefined || filters.maxYear !== undefined ||
     filters.category
   );
 }
 
-export default function FilterSidebar({ cars }: FilterSidebarProps) {
+export default function FilterSidebar({ models, locations }: FilterSidebarProps) {
   const { activeFilters, setActiveFilters, clearFilters } = useStore();
   const f = activeFilters;
-
-  // Derive available locations from car data (unique, sorted)
-  const locations = useMemo(() => {
-    const set = new Set<string>();
-    cars.forEach(c => { if (c.location) set.add(c.location); });
-    return Array.from(set).sort();
-  }, [cars]);
+  const priceSliderMax = Math.max(10_000_000, f.minPrice ?? 0, f.maxPrice ?? 0);
+  const kmSliderMax = Math.max(KM_STEPS[KM_STEPS.length - 1], f.minKm ?? 0, f.maxKm ?? 0);
 
   const activeCount = useMemo(() => {
     let n = 0;
     if (f.brand) n++;
+    if (f.model) n++;
     if (f.fuelType) n++;
     if (f.transmission) n++;
     if (f.ownerType) n++;
     if (f.location) n++;
     if (f.tags) n++;
     if (f.minPrice !== undefined || f.maxPrice !== undefined) n++;
-    if (f.maxKm !== undefined) n++;
+    if (f.minKm !== undefined || f.maxKm !== undefined) n++;
     if (f.minYear !== undefined || f.maxYear !== undefined) n++;
     if (f.category) n++;
     return n;
@@ -74,10 +69,9 @@ export default function FilterSidebar({ cars }: FilterSidebarProps) {
   const update = (patch: Partial<CarFilters>) => {
     // Remove undefined keys so hasActiveFilters stays accurate
     const cleaned: CarFilters = { ...activeFilters };
-    Object.keys(patch).forEach(k => {
-      const key = k as keyof CarFilters;
+    (Object.keys(patch) as (keyof CarFilters)[]).forEach(key => {
       if (patch[key] === undefined || patch[key] === '') delete cleaned[key];
-      else (cleaned as any)[key] = patch[key];
+      else Object.assign(cleaned, { [key]: patch[key] });
     });
     setActiveFilters(cleaned);
   };
@@ -121,7 +115,7 @@ export default function FilterSidebar({ cars }: FilterSidebarProps) {
         <FilterGroup label="Brand">
           <select
             value={f.brand || ''}
-            onChange={(e) => update({ brand: e.target.value || undefined })}
+            onChange={(e) => update({ brand: e.target.value || undefined, model: undefined })}
             suppressHydrationWarning
             className="h-9 w-full appearance-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none cursor-pointer hover:border-white/15 focus:border-[#D7B56D]/50 focus:ring-2 focus:ring-[#D7B56D]/20"
           >
@@ -129,6 +123,19 @@ export default function FilterSidebar({ cars }: FilterSidebarProps) {
             {ALL_BRANDS.map((b) => (
               <option key={b} value={b} className="bg-[#0f172a]">{b}</option>
             ))}
+          </select>
+        </FilterGroup>
+
+        <FilterGroup label="Model / Variant">
+          <select
+            value={f.model || ''}
+            onChange={(e) => update({ model: e.target.value || undefined })}
+            disabled={models.length === 0}
+            suppressHydrationWarning
+            className="h-9 w-full appearance-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none cursor-pointer hover:border-white/15 focus:border-[#D7B56D]/50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <option value="" className="bg-[#0f172a]">All Models</option>
+            {models.map((model) => <option key={model} value={model} className="bg-[#0f172a]">{model}</option>)}
           </select>
         </FilterGroup>
 
@@ -178,22 +185,99 @@ export default function FilterSidebar({ cars }: FilterSidebarProps) {
           </div>
         </FilterGroup>
 
-        {/* Max Price */}
-        <FilterGroup label="Max Price">
+        <FilterGroup label="Price range">
+          <label className="mb-3 block text-[10px] text-slate-500">
+            Minimum price (₹)
+            <input
+              type="number"
+              min="0"
+              inputMode="numeric"
+              value={f.minPrice ?? ''}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                const minPrice = e.target.value && Number.isFinite(value) ? Math.max(0, value) : undefined;
+                update({ minPrice, maxPrice: minPrice !== undefined && f.maxPrice !== undefined && f.maxPrice < minPrice ? undefined : f.maxPrice });
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none focus:border-[#D7B56D]/50"
+            />
+          </label>
+          <label className="mb-3 block text-[10px] text-slate-500">
+            Maximum price (₹)
+            <input
+              type="number"
+              min={f.minPrice ?? 0}
+              inputMode="numeric"
+              value={f.maxPrice ?? ''}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                const maxPrice = e.target.value && Number.isFinite(value) ? Math.max(0, value) : undefined;
+                update({ maxPrice, minPrice: maxPrice !== undefined && f.minPrice !== undefined && f.minPrice > maxPrice ? undefined : f.minPrice });
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none focus:border-[#D7B56D]/50"
+            />
+          </label>
           <input
             type="range"
             min={0}
-            max={PRICE_STEPS.length - 1}
-            step={1}
+            max={priceSliderMax}
+            step="50000"
+            aria-label="Maximum price"
+            value={f.maxPrice ?? priceSliderMax}
+            onChange={(e) => update({ maxPrice: Number(e.target.value) >= priceSliderMax ? undefined : Number(e.target.value) })}
+            suppressHydrationWarning
+            className="w-full accent-[#D7B56D] cursor-pointer"
+          />
+          <div className="mt-1 flex items-center justify-between text-[11px]">
+            <span className="text-slate-500">Maximum</span>
+            <span className="font-semibold text-[#D7B56D]" suppressHydrationWarning>
+              {f.maxPrice !== undefined ? formatPrice(f.maxPrice) : 'Any'}
+            </span>
+          </div>
+        </FilterGroup>
+
+        <FilterGroup label="Kilometres driven">
+          <label className="mb-3 block text-[10px] text-slate-500">
+            Minimum kilometres
+            <input
+              type="number"
+              min="0"
+              inputMode="numeric"
+              value={f.minKm ?? ''}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                const minKm = e.target.value && Number.isFinite(value) ? Math.max(0, value) : undefined;
+                update({ minKm, maxKm: minKm !== undefined && f.maxKm !== undefined && f.maxKm < minKm ? undefined : f.maxKm });
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none focus:border-[#D7B56D]/50"
+            />
+          </label>
+          <label className="mb-3 block text-[10px] text-slate-500">
+            Maximum kilometres
+            <input
+              type="number"
+              min={f.minKm ?? 0}
+              inputMode="numeric"
+              value={f.maxKm ?? ''}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                const maxKm = e.target.value && Number.isFinite(value) ? Math.max(0, value) : undefined;
+                update({ maxKm, minKm: maxKm !== undefined && f.minKm !== undefined && f.minKm > maxKm ? undefined : f.minKm });
+              }}
+              className="mt-1 h-9 w-full rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 text-xs text-white outline-none focus:border-[#D7B56D]/50"
+            />
+          </label>
+          <input
+            type="range"
+            min={0}
+            max={kmSliderMax}
+            step={1000}
             value={(() => {
-              if (f.maxPrice === undefined) return 0;
-              const idx = PRICE_STEPS.findIndex(p => p >= f.maxPrice!);
-              return idx === -1 ? PRICE_STEPS.length - 1 : idx;
+              if (f.maxKm === undefined) return kmSliderMax;
+              return Math.max(f.minKm ?? 0, Math.min(f.maxKm, kmSliderMax));
             })()}
             onChange={(e) => {
-              const idx = Number(e.target.value);
-              const val = PRICE_STEPS[idx];
-              update({ maxPrice: val === 0 ? undefined : val });
+              const value = Number(e.target.value);
+              update({ maxKm: value >= kmSliderMax ? undefined : value });
             }}
             suppressHydrationWarning
             className="w-full accent-[#D7B56D] cursor-pointer"
@@ -202,34 +286,6 @@ export default function FilterSidebar({ cars }: FilterSidebarProps) {
             <span className="text-slate-500">Any</span>
             <span className="font-semibold text-[#D7B56D]" suppressHydrationWarning>
               {f.maxPrice !== undefined ? formatPrice(f.maxPrice) : 'Any'}
-            </span>
-          </div>
-        </FilterGroup>
-
-        {/* Max KM Driven */}
-        <FilterGroup label="Max KM Driven">
-          <input
-            type="range"
-            min={0}
-            max={KM_STEPS.length - 1}
-            step={1}
-            value={(() => {
-              if (f.maxKm === undefined) return 0;
-              const idx = KM_STEPS.findIndex(k => k >= f.maxKm!);
-              return idx === -1 ? KM_STEPS.length - 1 : idx;
-            })()}
-            onChange={(e) => {
-              const idx = Number(e.target.value);
-              const val = KM_STEPS[idx];
-              update({ maxKm: val === 0 ? undefined : val });
-            }}
-            suppressHydrationWarning
-            className="w-full accent-[#D7B56D] cursor-pointer"
-          />
-          <div className="mt-1 flex items-center justify-between text-[11px]">
-            <span className="text-slate-500">Any</span>
-            <span className="font-semibold text-[#D7B56D]" suppressHydrationWarning>
-              {f.maxKm !== undefined ? formatKM(f.maxKm) : 'Any'}
             </span>
           </div>
         </FilterGroup>

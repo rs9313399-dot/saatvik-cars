@@ -111,7 +111,7 @@ export default function Hero() {
             <span className="premium-eyebrow inline-flex max-w-full items-center gap-2 rounded-md px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/90 backdrop-blur-sm" suppressHydrationWarning>
               <span className="inline-flex h-1.5 w-1.5 rounded-sm bg-emerald-400" suppressHydrationWarning />
               <span className="truncate">
-                Used cars in Bilaspur, Chhattisgarh
+                Used cars in Raipur, Chhattisgarh
               </span>
             </span>
           </div>
@@ -119,7 +119,7 @@ export default function Hero() {
           <h1
             className="max-w-[21rem] text-[2.15rem] leading-[1.06] sm:max-w-none sm:text-5xl lg:text-[3.6rem] lg:leading-[1.04] font-bold text-white"
           >
-            Used cars in Bilaspur.
+            Used cars in Raipur.
             <br />
             <span className="text-[#D7B56D]">See the details before you visit.</span>
           </h1>

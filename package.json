@@ -99,5 +99,15 @@
     "tailwindcss": "^4",
     "tw-animate-css": "^1.3.5",
     "typescript": "5.9.3"
+  },
+  "allowScripts": {
+    "@parcel/watcher": false,
+    "@prisma/client": false,
+    "es5-ext": false,
+    "@prisma/engines@6.19.2": true,
+    "@swc/core@1.15.8": true,
+    "prisma@6.19.2": true,
+    "sharp@0.34.5": true,
+    "unrs-resolver@1.11.1": true
   }
 }

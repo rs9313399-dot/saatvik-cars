@@ -25,9 +25,10 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: { default: "Used Cars in Bilaspur | Saatvik Cars", template: "%s | Saatvik Cars" },
-  description: "Browse used car listings from Saatvik Cars in Bilaspur, Chhattisgarh. Review each listing and contact us to confirm availability.",
-  keywords: ["Saatvik Cars", "Tarang Marketing", "used cars", "pre-owned cars", "car dealer", "second hand cars", "buy used cars", "car marketplace", "Bilaspur cars"],
+  metadataBase: new URL("https://saatvikcars.in"),
+  title: { default: "Used Cars in Raipur | Saatvik Cars", template: "%s | Saatvik Cars" },
+  description: "Browse used car listings from Saatvik Cars in Raipur, Chhattisgarh. Review each listing and contact us to confirm availability.",
+  keywords: ["Saatvik Cars", "Tarang Marketing", "used cars", "pre-owned cars", "car dealer", "second hand cars", "buy used cars", "car marketplace", "Raipur cars"],
   authors: [{ name: "Saatvik Cars" }],
   creator: "Saatvik Cars",
   publisher: "Saatvik Cars",
@@ -41,8 +42,8 @@ export const metadata: Metadata = {
     apple: '/icon.svg',
   },
   openGraph: {
-    title: "Used Cars in Bilaspur | Saatvik Cars",
-    description: "Browse used car listings in Bilaspur and contact Saatvik Cars to confirm availability.",
+    title: "Used Cars in Raipur | Saatvik Cars",
+    description: "Browse used car listings in Raipur and contact Saatvik Cars to confirm availability.",
     url: "https://saatvikcars.in",
     siteName: "Saatvik Cars",
     locale: "en_IN",
@@ -50,8 +51,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Used Cars in Bilaspur | Saatvik Cars",
-    description: "Browse used car listings in Bilaspur and contact Saatvik Cars to confirm availability.",
+    title: "Used Cars in Raipur | Saatvik Cars",
+    description: "Browse used car listings in Raipur and contact Saatvik Cars to confirm availability.",
   },
   robots: {
     index: true,
@@ -81,21 +82,20 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
               "@type": "AutoDealer",
               name: BUSINESS.dealerName,
               parentOrganization: { "@type": "Organization", name: BUSINESS.parentCompany },
-              description: "Used car listings from Saatvik Cars in Bilaspur, Chhattisgarh.",
+              description: "Used car listings from Saatvik Cars in Raipur, Chhattisgarh.",
               url: "https://saatvikcars.in",
               email: BUSINESS.email,
               telephone: BUSINESS.primaryPhone,
               address: {
                 "@type": "PostalAddress",
                 streetAddress: "Plot 14, Industrial Area",
-                addressLocality: "Bilaspur",
+                addressLocality: "Raipur",
                 addressRegion: "Chhattisgarh",
-                postalCode: "495001",
                 addressCountry: "IN"
               },
               vatID: BUSINESS.gstin,
               openingHours: "Mo-Sa 09:00-20:00",
-              areaServed: "Bilaspur, Chhattisgarh",
+              areaServed: "Raipur, Chhattisgarh",
               sameAs: [
                 BUSINESS.social.instagram,
                 BUSINESS.social.youtube,

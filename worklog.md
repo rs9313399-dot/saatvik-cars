@@ -409,10 +409,10 @@ Work Log:
   - role="dialog" + aria-modal="true" + aria-labelledby for accessibility
   - suppressHydrationWarning added to ALL interactive/motion elements (both motion.divs, the card div, sticky header, close Button, body container)
   - Semantic HTML inside body: h2 for section titles (text-base font-semibold text-white mt-5 mb-2), p for paragraphs (text-sm text-slate-400 leading-relaxed mb-3), ul/li for lists (list-disc pl-5 space-y-1 text-sm text-slate-400), strong for emphasis (text-slate-300)
-  - Reusable <Section> wrapper component + shared <ContactBlock> (DRY) — contact block uses BUSINESS.legalName, BUSINESS.email (with mailto link), BUSINESS.gstin, BUSINESS.hours, and hardcoded Plot 14 Industrial Area Bilaspur address per task spec (BUSINESS.address is just "Chhattisgarh, India" so full address inlined)
+  - Reusable <Section> wrapper component + shared <ContactBlock> (DRY) — contact block uses BUSINESS.legalName, BUSINESS.email (with mailto link), BUSINESS.gstin, BUSINESS.hours, and Plot 14 Industrial Area Raipur address without an unconfirmed PIN
 - Wrote REAL substantive policy text (not placeholders):
   - Privacy (7 sections): Information We Collect, How We Use Your Information, Information Sharing (NOT selling data + partner banks for finance + legal disclosure), Data Security (SSL, access controls, GSTIN-registered), Cookies & Local Storage (localStorage for wishlist/compare, NO tracking cookies), Your Rights (data deletion via email, newsletter unsubscribe), Contact
-  - Terms (10 sections): Acceptance, Service Description, Car Listings (pre-owned + inspection recommended), Pricing & Availability (booking amount required), Purchases (RC transfer, ID proof, full payment before delivery), 7-Day Return Policy, Intellectual Property (owned by Tarang Marketing), Limitation of Liability (max = car purchase price), Governing Law (India, jurisdiction Bilaspur CG), Contact
+  - Terms (10 sections): Acceptance, Service Description, Car Listings (pre-owned + inspection recommended), Pricing & Availability (booking amount required), Purchases (RC transfer, ID proof, full payment before delivery), 7-Day Return Policy, Intellectual Property (owned by Tarang Marketing), Limitation of Liability (max = car purchase price), Governing Law (India, jurisdiction Raipur CG), Contact
   - Refund (6 sections): 7-Day Return Window, Refund Process (email/call → inspection → 7 business days to original payment method), Booking Amount (3 business days full refund), Non-Refundable Cases (damages, modifications, missing papers, excess mileage), Test Drives (free), Contact
 - Exported POLICY_LINKS helper at bottom: array of {type: 'privacy'|'terms'|'refund' as const, label: string} for Footer integration by a future agent
 - Ran `bun run lint` → 0 errors, 0 warnings on PolicyModal.tsx (only 1 pre-existing warning in unrelated seed-testimonials.ts)
@@ -583,7 +583,7 @@ Work Log:
 - B7 EMICalculator: linked all 4 labels via htmlFor/id (useId for stable IDs), added aria-live="polite" + aria-atomic="true" on EMI result container, added "Apply for Finance" CTA button (scrolls to #contact), note now includes phone number
 - B8 HowItWorks: replaced fake "5,000+ verified cars" → "our verified inventory"
 - B9 TrustSection: removed dead isRating code (no item had 'Customer Rating' label), unified all 4 stat cards to single cyan accent (removed emerald/amber/rose rainbow), simplified StatItem interface
-- B10 AboutSection: phone numbers now tel: links (were plain text), email now mailto: link (was plain text), added Google Maps iframe embed with dark-mode filter, added "Get Directions" button (Google Maps dir URL), specific address "Plot 14, Industrial Area, Bilaspur, Chhattisgarh 495001"
+- B10 AboutSection: phone numbers now tel: links (were plain text), email now mailto: link (was plain text), added Google Maps iframe embed with dark-mode filter, added "Get Directions" button (Google Maps dir URL), specific address "Plot 14, Industrial Area, Raipur, Chhattisgarh" (PIN omitted until confirmed)
 - B11 Testimonials: changed section id from "reviews" → "promise" (file is brand promises not reviews), changed "Leave a Google Review" button (was toast) → "Read Customer Reviews" scrolling to #customer-reviews, removed unused toast import
 - B13 CTA: changed non-admin button label "Admin? Sell Car" → "Sell / Trade Your Car", admin label "Sell Your Car" → "List Your Car", added email link + WhatsApp link (wa.me with prefilled message) above phone numbers
 - B14 Footer: fixed "Customer Reviews" link #reviews → #customer-reviews (actual reviews section), fixed "Compare Cars" link #compare (nonexistent) → action='compare' (scrolls to #cars + helpful toast), made brand links actually filter by brand (were "coming soon" toasts), social links now open real URLs in new tab (were preventDefault + toast), unified bg #070b14 → #0A0A0A
@@ -597,7 +597,7 @@ Verification (Agent Browser):
 - FeaturedCars: sort dropdown has 7 options (Newest/Price↑/Price↓/KM↑/KM↓/Year↓/Year↑), "Showing 1–9 of 10 cars" results count, 9 skeleton cards match grid
 - CarDetailModal: Full Specs table (Engine/Fuel/Transmission/Year/KM/Owner/Color/Insurance/RTO/Finance/Location), "Similar cars you may like" (3 cars), Share buttons (WhatsApp/Copy/Email), "EMI from ₹13,105/mo" mini, Book Test Drive
 - EMICalculator: sliders labeled (Car Price/Down Payment/Loan Tenure/Interest Rate), "Apply for Finance" button, aria-live on result
-- AboutSection: Google Maps iframe embed, "Get Directions" button, tel: links, mailto: link, specific Bilaspur address
+- AboutSection: Google Maps iframe embed, "Get Directions" button, tel: links, mailto: link, specific Raipur address
 - Testimonials: section now id="promise", "Read Customer Reviews" button scrolls to #customer-reviews
 - CTA: "Sell / Trade Your Car" (non-admin), email + WhatsApp links present
 - Footer: "Customer Reviews" button scrolls to actual reviews, "Compare Cars" shows toast + scrolls to cars, social links open real URLs

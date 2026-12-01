@@ -98,7 +98,7 @@ export default function PrivacyPolicyPage() {
                   <div>
                     <strong className="text-white">{BUSINESS.legalName}</strong>
                     <br />
-                    Plot 14, Industrial Area, Bilaspur, Chhattisgarh 495001, India
+                    {BUSINESS.address}
                   </div>
                 </div>
                 <div className="flex items-start gap-2.5">

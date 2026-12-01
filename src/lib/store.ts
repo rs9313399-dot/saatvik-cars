@@ -4,8 +4,10 @@ export interface CarFilters {
   brand?: string;
   fuelType?: string;       // comma-separated multi-select (e.g. "Petrol,Diesel")
   transmission?: string;   // comma-separated multi-select
+  model?: string;
   minPrice?: number;
   maxPrice?: number;
+  minKm?: number;
   sort?: string;
   search?: string;
   category?: string;

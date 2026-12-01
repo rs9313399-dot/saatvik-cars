@@ -26,6 +26,7 @@ export interface Car {
   images: string[];
 
   active: boolean;
+  status: CarStatus | null;
   views: number;
   callClicks: number;
   whatsappClicks: number;
@@ -55,6 +56,18 @@ export interface CarFormData {
   finance: string;
   bodyType: string;
   images: string[];
+  status?: CarStatus;
+}
+
+export type CarStatus = 'available' | 'reserved' | 'sold' | 'archived';
+
+export interface CarStatusHistoryEntry {
+  id: string;
+  fromStatus: CarStatus | null;
+  toStatus: CarStatus;
+  note: string;
+  createdAt: string;
+  actor: { username: string } | null;
 }
 
 export interface Stats {
@@ -68,15 +81,25 @@ export interface Stats {
 
 export interface CarFilters {
   brand?: string;
+  model?: string;
   fuelType?: string;
   transmission?: string;
   minPrice?: number;
   maxPrice?: number;
+  minKm?: number;
+  maxKm?: number;
   minYear?: number;
   maxYear?: number;
+  ownerType?: string;
+  location?: string;
+  category?: string;
+  tags?: string;
   sort?: string;
   search?: string;
+  page?: number;
+  limit?: number;
   all?: boolean;
+  status?: CarStatus;
 }
 
 export const BRANDS = [

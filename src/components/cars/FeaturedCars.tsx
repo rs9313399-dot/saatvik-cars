@@ -1,19 +1,22 @@
 'use client';
 
-import { useState, useEffect, useMemo, useRef, useCallback, Fragment, type ReactNode } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback, Fragment, startTransition, type ReactNode } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, Fuel, Gauge, Settings2, Calendar, ArrowRight, X, Phone, MessageCircle, Tag, GitCompare, Check, Heart, ChevronLeft, ChevronRight, Maximize2, SlidersHorizontal, CalendarCheck, Link2, Mail, AlertCircle, RefreshCw, SearchX, Sparkles, Printer, Trash2, CheckCircle2, XCircle, ShieldCheck, Camera, ImageOff } from 'lucide-react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { MapPin, Fuel, Gauge, Settings2, Calendar, ArrowRight, X, Phone, MessageCircle, Share2, Tag, GitCompare, Check, Heart, ChevronLeft, ChevronRight, Maximize2, SlidersHorizontal, CalendarCheck, Link2, Mail, AlertCircle, RefreshCw, SearchX, Sparkles, Printer, Trash2, CheckCircle2, XCircle, ShieldCheck, Camera, ImageOff } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { fetchCars } from '@/lib/api';
-import { useStore } from '@/lib/store';
+import { useStore, type CarFilters } from '@/lib/store';
 import { BUSINESS } from '@/lib/business';
 import type { Car } from '@/lib/types';
 import { formatPrice, formatKM, parseImages, getTagLabel, getTagColor, getWhatsAppLink, getCallLink } from '@/lib/helpers';
 import FilterSidebar from './FilterSidebar';
 import TestDriveModal from './TestDriveModal';
 import { toast } from 'sonner';
+import { shareCarToWhatsApp } from '@/lib/whatsappShare';
 
 /* ─── Skeleton Card ─── */
 function SkeletonCard() {
@@ -64,15 +67,6 @@ function getTrustedImages(images: string[]) {
   return images.map(normalizeCarImage).filter((src) => src && !NON_CAR_IMAGE_PATHS.has(src));
 }
 
-function getPhotoTrustScore(car: Pick<Car, 'images'>) {
-  const images = getTrustedImages(parseImages(car.images));
-  return images.length > 0 ? 2 : 0;
-}
-
-function getFallbackDetailId(carId: string) {
-  return `car-detail-${carId.replace(/[^a-zA-Z0-9_-]/g, '-')}`;
-}
-
 function PremiumCarVisual({ brand, name }: { brand: string; name: string }) {
   return (
     <div className="relative flex h-full w-full flex-col justify-between overflow-hidden bg-[#101216] p-4">
@@ -121,12 +115,13 @@ function CarImage({
   }
 
   return (
-    <img
+    <Image
       src={src}
       alt={alt}
-      loading={loading}
+      fill
+      sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 33vw"
+      {...(loading === 'eager' ? { preload: true } : { loading: 'lazy' as const })}
       className={className}
-      suppressHydrationWarning
       onError={() => setErroredSrc(src)}
     />
   );
@@ -491,43 +486,16 @@ function CarDetailModal({ car, onClose, wishlisted, onToggleWishlist, onBookTest
     return result.slice(0, 4);
   }, [allCars, car.id, car.brand, car.price]);
 
-  // Car schema JSON-LD - built from the in-memory car prop so search
-  // engines (Google rich results) can parse the vehicle listing. Only
-  // rendered while the modal is open (the parent only mounts this
-  // component when `selectedCar` is set, so the schema never pollutes
-  // the DOM on the base page).
-  const carJsonLd = useMemo(
-    () => ({
-      '@context': 'https://schema.org',
-      '@type': 'Car',
-      name: car.name,
-      brand: { '@type': 'Brand', name: car.brand },
-      model: car.model,
-      vehicleModelDate: String(car.year),
-      fuelType: car.fuelType,
-      vehicleTransmission: car.transmission,
-      mileageFromOdometer: {
-        '@type': 'QuantitativeValue',
-        value: car.kmDriven,
-        unitText: 'km',
-      },
-      offerPrice: `${car.price} INR`,
-      itemCondition: 'https://schema.org/UsedCondition',
-      color: car.color,
-      vehicleIdentificationNumber: car.carNumber,
-    }),
-    [car.name, car.brand, car.model, car.year, car.fuelType, car.transmission, car.kmDriven, car.price, car.color, car.carNumber],
-  );
-
   // Share helpers - WhatsApp prefilled text, mailto subject/body, copy link.
-  const shareText = `Check out this ${car.name} at Saatvik Cars - ${formatPrice(car.price)}`;
+  const carPath = `/cars/${encodeURIComponent(car.slug)}`;
+  const carUrl = typeof window === 'undefined' ? `https://saatvikcars.in${carPath}` : `${window.location.origin}${carPath}`;
+  const shareText = `Check out this ${car.name} at Saatvik Cars - ${formatPrice(car.price)}\n${carUrl}`;
   const whatsappShareLink = `https://wa.me/?text=${encodeURIComponent(shareText)}`;
-  const emailShareLink = `mailto:?subject=${encodeURIComponent(`Check out: ${car.name}`)}&body=${encodeURIComponent(`${shareText}\n\nView more cars at Saatvik Cars.`)}`;
+  const emailShareLink = `mailto:?subject=${encodeURIComponent(`Check out: ${car.name}`)}&body=${encodeURIComponent(shareText)}`;
 
   const handleCopyLink = () => {
-    const url = (typeof window !== 'undefined' ? window.location.href.split('#')[0] : '') + '#cars';
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(url)
+      navigator.clipboard.writeText(carUrl)
         .then(() => toast.success('Link copied to clipboard'))
         .catch(() => toast.error('Could not copy link'));
     } else {
@@ -862,13 +830,6 @@ function CarDetailModal({ car, onClose, wishlisted, onToggleWishlist, onBookTest
           />
         )}
       </AnimatePresence>
-      {/* Car schema JSON-LD - emitted only while the modal is mounted
-          (parent guards with `selectedCar && <CarDetailModal ... />`),
-          so search engines see vehicle data only when a car is open. */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(carJsonLd) }}
-      />
     </motion.div>
   );
 }
@@ -1246,107 +1207,6 @@ function CompareModal({ cars, onClose }: { cars: Car[]; onClose: () => void }) {
 }
 
 /* ─── Car Card ─── */
-function FallbackCarDetailPopup({ car }: { car: Car }) {
-  const images = getTrustedImages(parseImages(car.images));
-  const mainImage = images[0] || '';
-  const fallbackId = getFallbackDetailId(car.id);
-
-  return (
-    <div id={fallbackId} className="car-detail-fallback fixed inset-0 z-[120] items-center justify-center p-4" role="dialog" aria-modal="true" aria-label={`${car.name} details`}>
-      <a href="#cars" className="absolute inset-0 bg-black/75 backdrop-blur-md" aria-label="Close details" />
-      <div className="relative z-10 max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-white/10 bg-[#111827] shadow-2xl shadow-black/40">
-        <a
-          href="#cars"
-          aria-label="Close details"
-          className="absolute right-3 top-3 z-30 flex h-9 w-9 items-center justify-center rounded-full bg-black/55 text-white/75 transition-all hover:bg-black/75 hover:text-white"
-        >
-          <X className="h-4 w-4" />
-        </a>
-
-        <div className="relative aspect-[16/10] overflow-hidden bg-black">
-          <CarImage
-            src={mainImage}
-            alt={car.name}
-            brand={car.brand}
-            loading="eager"
-            className="h-full w-full object-cover brightness-[1.06] contrast-[1.04] saturate-[1.05]"
-          />
-        </div>
-
-        <div className="space-y-4 p-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-xs text-slate-500">{car.brand}</p>
-              <h2 className="text-xl font-bold leading-tight text-white">{car.name}</h2>
-            </div>
-            <p className="text-2xl font-bold text-white">{formatPrice(car.price)}</p>
-          </div>
-
-          <a
-            href="/#finance"
-            className="block w-full rounded-lg border border-[#D7B56D]/20 bg-[#D7B56D]/[0.06] px-4 py-3 text-sm font-semibold text-[#D7B56D] transition-colors hover:bg-[#D7B56D]/10"
-          >
-            Estimate a loan payment
-          </a>
-
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              { label: 'Year', value: car.year },
-              { label: 'Fuel Type', value: car.fuelType },
-              { label: 'KM Driven', value: formatKM(car.kmDriven) },
-              { label: 'Transmission', value: car.transmission },
-            ].map((item) => (
-              <div key={item.label} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-                <p className="mb-1 text-[10px] text-slate-500">{item.label}</p>
-                <p className="text-sm font-medium text-white">{item.value}</p>
-              </div>
-            ))}
-          </div>
-
-          <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-4">
-            <p className="mb-3 text-[11px] font-semibold uppercase tracking-widest text-[#D7B56D]/80">Vehicle Details</p>
-            <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
-              {[
-                ['Reg No', car.carNumber],
-                ['Colour', car.color],
-                ['RTO', car.rto],
-                ['Insurance', car.insurance],
-                ['Finance', car.finance],
-                ['Owner', car.ownerType],
-                ['Location', car.location],
-              ].filter(([, value]) => value && String(value).trim().length > 0).map(([label, value]) => (
-                <div key={label} className="flex gap-2">
-                  <span className="text-slate-500">{label}:</span>
-                  <span className="font-medium text-white">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <p className="text-sm leading-relaxed text-slate-400">{car.description}</p>
-
-          <div className="flex gap-3">
-            <a
-              href={getCallLink(car.contactPhone || BUSINESS.primaryPhone)}
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-[#D7B56D] text-sm font-semibold text-[#0A0A0A] hover:bg-[#E7C77B]"
-            >
-              <Phone className="mr-2 h-4 w-4" /> Call Seller
-            </a>
-            <a
-              href={getWhatsAppLink(car.contactPhone || BUSINESS.primaryPhone, car.name)}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-11 flex-1 items-center justify-center rounded-lg bg-green-600 text-sm font-semibold text-white hover:bg-green-700"
-            >
-              <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
-            </a>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function CarCard({
   car,
   index,
@@ -1368,12 +1228,6 @@ function CarCard({
   const mainImage = images[0] || '';
   const tagsList = car.tags ? car.tags.split(',').filter(Boolean) : [];
   const quickWhatsappLink = getWhatsAppLink(car.contactPhone || BUSINESS.primaryPhone, car.name);
-  const fallbackDetailId = getFallbackDetailId(car.id);
-  const openDetails = useCallback((event?: { stopPropagation: () => void; preventDefault?: () => void }) => {
-    event?.stopPropagation();
-    event?.preventDefault?.();
-    onDetails(car);
-  }, [car, onDetails]);
 
   return (
     <>
@@ -1402,7 +1256,7 @@ function CarCard({
           src={mainImage}
           alt={car.name}
           brand={car.brand}
-          loading={index < 3 ? 'eager' : 'lazy'}
+          loading={index === 0 ? 'eager' : 'lazy'}
           className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
         />
         {/* Tags as colored pills */}
@@ -1466,20 +1320,15 @@ function CarCard({
         </div>
 
         {/* Action Buttons */}
-        <div className="grid grid-cols-[1fr_auto_auto] gap-2">
-          <a
-            href={`#${fallbackDetailId}`}
+        <div className="grid grid-cols-[1fr_auto_auto_auto] gap-2">
+          <Link
+            href={`/cars/${encodeURIComponent(car.slug)}`}
             className="inline-flex h-9 items-center justify-center rounded-lg bg-[#D7B56D] px-3 text-xs font-semibold text-[#0A0A0A] transition-all duration-200 hover:bg-[#E7C77B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D7B56D]/60"
             aria-label={`Open details for ${car.name}`}
-            data-open-car-details={car.id}
-            onPointerDown={openDetails}
-            onMouseDown={openDetails}
-            onTouchStart={openDetails}
-            onClickCapture={openDetails}
-            onClick={openDetails}
+            onClick={(event) => event.stopPropagation()}
           >
             Details <ArrowRight className="ml-1 h-3 w-3" />
-          </a>
+          </Link>
           <Button
             type="button"
             variant="outline"
@@ -1490,6 +1339,18 @@ function CarCard({
             aria-label={`Ask about ${car.name} on WhatsApp`}
           >
             <MessageCircle className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="h-9 gap-1 rounded-lg border-emerald-500/25 bg-emerald-500/[0.08] px-2 text-[11px] text-emerald-300 hover:bg-emerald-500/15 hover:text-emerald-200"
+            suppressHydrationWarning
+            onClick={(e) => { e.stopPropagation(); void shareCarToWhatsApp(car); }}
+            title="Share on WhatsApp"
+            aria-label={`Share ${car.name} on WhatsApp`}
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Share
           </Button>
           <Button
             type="button"
@@ -1509,7 +1370,6 @@ function CarCard({
         </div>
       </div>
       </motion.div>
-      <FallbackCarDetailPopup car={car} />
     </>
   );
 }
@@ -1522,135 +1382,95 @@ export default function FeaturedCars() {
   const [showCompare, setShowCompare] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [testDriveCar, setTestDriveCar] = useState<{ id: string; name: string; brand: string } | null>(null);
-  const { activeFilters, compareList, toggleCompare, clearCompare, carListVersion, wishlistIds, toggleWishlist: storeToggleWishlist } = useStore();
+  const { activeFilters, setActiveFilters, compareList, toggleCompare, clearCompare, carListVersion, wishlistIds, toggleWishlist: storeToggleWishlist } = useStore();
   const wishlist = useMemo(() => new Set(wishlistIds), [wishlistIds]);
 
-  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'km_asc' | 'km_desc' | 'year_desc' | 'year_asc'>('newest');
-  const [showAll, setShowAll] = useState(false);
+  type InventorySort = 'newest' | 'oldest' | 'featured' | 'price_asc' | 'price_desc' | 'km_asc' | 'km_desc' | 'year_desc' | 'year_asc';
+  const [sortBy, setSortBy] = useState<InventorySort>('newest');
+  const [page, setPage] = useState(1);
+  const [pageCount, setPageCount] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
+  const [models, setModels] = useState<string[]>([]);
+  const [locations, setLocations] = useState<string[]>([]);
   const [loadError, setLoadError] = useState(false);
+  const [urlReady, setUrlReady] = useState(false);
+  const lastQuery = useRef('');
+  const requestId = useRef(0);
 
   useEffect(() => {
-    let mounted = true;
-    async function load() {
-      if (mounted) { setLoading(true); setLoadError(false); }
-      try {
-        const result = await fetchCars({ sort: 'newest' });
-        if (mounted) {
-          setCars(result.cars || []);
-          setLoadError(false);
-        }
-      } catch {
-        if (mounted) {
-          setCars([]);
-          setLoadError(true);
-        }
-      } finally {
-        if (mounted) setLoading(false);
+    const params = new URLSearchParams(window.location.search);
+    const filters: CarFilters = {};
+    for (const key of ['brand', 'model', 'fuelType', 'transmission', 'ownerType', 'location', 'tags', 'category', 'search'] as const) {
+      const value = params.get(key);
+      if (value) filters[key] = value;
+    }
+    for (const key of ['minPrice', 'maxPrice', 'minKm', 'maxKm', 'minYear', 'maxYear'] as const) {
+      const value = params.get(key);
+      const parsed = value === null ? undefined : Number(value);
+      if (parsed !== undefined && Number.isSafeInteger(parsed) && parsed >= 0) filters[key] = parsed;
+    }
+    const sort = params.get('sort');
+    startTransition(() => {
+      setActiveFilters(filters);
+      if (sort && ['newest', 'oldest', 'featured', 'price_asc', 'price_desc', 'km_asc', 'km_desc', 'year_desc', 'year_asc'].includes(sort)) {
+        setSortBy(sort as InventorySort);
+      }
+      setUrlReady(true);
+    });
+  }, [setActiveFilters]);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const params = new URLSearchParams(window.location.search);
+    const keys = ['brand', 'model', 'fuelType', 'transmission', 'ownerType', 'location', 'tags', 'category', 'search', 'minPrice', 'maxPrice', 'minKm', 'maxKm', 'minYear', 'maxYear', 'sort'];
+    keys.forEach((key) => params.delete(key));
+    Object.entries(activeFilters).forEach(([key, value]) => {
+      if (value !== undefined && value !== '') params.set(key, String(value));
+    });
+    if (sortBy !== 'newest') params.set('sort', sortBy);
+    const query = params.toString();
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+  }, [activeFilters, sortBy, urlReady]);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    const queryKey = JSON.stringify([activeFilters, sortBy, carListVersion]);
+    const queryChanged = queryKey !== lastQuery.current;
+    if (queryChanged) {
+      lastQuery.current = queryKey;
+      if (page !== 1) {
+        startTransition(() => setPage(1));
+        return;
       }
     }
-    load();
-    return () => { mounted = false; };
-  }, [carListVersion]);
-
-  const filteredCars = useMemo(() => {
-    let result = cars;
-    if (activeFilters.brand) {
-      const brandLower = activeFilters.brand.toLowerCase();
-      result = result.filter(car => car.brand.toLowerCase().includes(brandLower) || car.name.toLowerCase().includes(brandLower));
-    }
-    if (activeFilters.fuelType) {
-      const fuels = activeFilters.fuelType.toLowerCase().split(',').filter(Boolean);
-      if (fuels.length > 0) result = result.filter(car => fuels.includes(car.fuelType.toLowerCase()));
-    }
-    if (activeFilters.transmission) {
-      const trans = activeFilters.transmission.toLowerCase().split(',').filter(Boolean);
-      if (trans.length > 0) result = result.filter(car => trans.includes(car.transmission.toLowerCase()));
-    }
-    if (activeFilters.ownerType) {
-      const owners = activeFilters.ownerType.toLowerCase().split(',').filter(Boolean);
-      if (owners.length > 0) result = result.filter(car => owners.includes(car.ownerType.toLowerCase()));
-    }
-    if (activeFilters.location) {
-      result = result.filter(car => car.location.toLowerCase() === activeFilters.location!.toLowerCase());
-    }
-    if (activeFilters.tags) {
-      const tag = activeFilters.tags.toLowerCase();
-      result = result.filter(car => {
-        const carTags = car.tags ? car.tags.toLowerCase().split(',') : [];
-        return carTags.includes(tag);
+    const currentRequest = ++requestId.current;
+    startTransition(() => {
+      setLoading(true);
+      setLoadError(false);
+    });
+    fetchCars({ ...activeFilters, sort: sortBy, page, limit: 9 })
+      .then((result) => {
+        if (currentRequest !== requestId.current) return;
+        setCars((previous) => page === 1 ? result.cars : [...previous, ...result.cars]);
+        setTotalResults(result.total);
+        setPageCount(result.pages);
+        setModels(result.models);
+        setLocations(result.locations);
+      })
+      .catch(() => {
+        if (currentRequest !== requestId.current) return;
+        setLoadError(true);
+      })
+      .finally(() => {
+        if (currentRequest === requestId.current) setLoading(false);
       });
-    }
-    if (activeFilters.minPrice !== undefined) result = result.filter(car => car.price >= (activeFilters.minPrice as number));
-    if (activeFilters.maxPrice !== undefined) result = result.filter(car => car.price <= (activeFilters.maxPrice as number));
-    if (activeFilters.maxKm !== undefined) result = result.filter(car => car.kmDriven <= (activeFilters.maxKm as number));
-    if (activeFilters.minYear !== undefined) result = result.filter(car => car.year >= (activeFilters.minYear as number));
-    if (activeFilters.maxYear !== undefined) result = result.filter(car => car.year <= (activeFilters.maxYear as number));
-    if (activeFilters.category) {
-      const cat = activeFilters.category.toLowerCase();
-      result = result.filter(car => {
-        const name = car.name.toLowerCase();
-        const fuel = car.fuelType.toLowerCase();
-        const price = car.price;
-        switch (cat) {
-          case 'suv': return name.includes('creta') || name.includes('brezza') || name.includes('fortuner') || name.includes('xuv') || name.includes('nexon') || name.includes('seltos') || name.includes('hector');
-          case 'sedan': return name.includes('city') || name.includes('c-class') || name.includes('3 series') || name.includes('verna');
-          case 'hatchback': return name.includes('i20') || name.includes('swift') || name.includes('baleno');
-          case 'luxury': return car.brand === 'BMW' || car.brand === 'Mercedes-Benz' || car.brand === 'Audi' || price >= 2500000;
-          case 'muv': return name.includes('xuv') || name.includes('innova') || name.includes('ertiga');
-          case 'electric': return fuel === 'electric' || name.includes('ev');
-          default: return true;
-        }
-      });
-    }
-    return result;
-  }, [cars, activeFilters]);
+    return () => { requestId.current++; };
+  }, [activeFilters, sortBy, page, carListVersion, urlReady]);
 
-  const sortedFilteredCars = useMemo(() => {
-    const arr = [...filteredCars];
-    switch (sortBy) {
-      case 'price_asc': arr.sort((a, b) => a.price - b.price); break;
-      case 'price_desc': arr.sort((a, b) => b.price - a.price); break;
-      case 'km_asc': arr.sort((a, b) => a.kmDriven - b.kmDriven); break;
-      case 'km_desc': arr.sort((a, b) => b.kmDriven - a.kmDriven); break;
-      case 'year_desc': arr.sort((a, b) => b.year - a.year); break;
-      case 'year_asc': arr.sort((a, b) => a.year - b.year); break;
-      default: arr.sort((a, b) => getPhotoTrustScore(b) - getPhotoTrustScore(a)); break;
-    }
-    return arr;
-  }, [filteredCars, sortBy]);
-
-  const displayedCars = showAll ? sortedFilteredCars : sortedFilteredCars.slice(0, 9);
-  const hasMoreCars = sortedFilteredCars.length > 9;
-
-  useEffect(() => {
-    const openFromDetailsTrigger = (event: Event) => {
-      const target = event.target as Element | null;
-      const trigger = target?.closest?.('[data-open-car-details]');
-      if (!trigger) return;
-
-      const carId = trigger.getAttribute('data-open-car-details');
-      const car = cars.find((item) => item.id === carId);
-      if (!car) return;
-
-      event.preventDefault();
-      event.stopPropagation();
-      setSelectedCar(car);
-    };
-
-    document.addEventListener('pointerdown', openFromDetailsTrigger, true);
-    document.addEventListener('mousedown', openFromDetailsTrigger, true);
-    document.addEventListener('touchstart', openFromDetailsTrigger, true);
-    document.addEventListener('pointerup', openFromDetailsTrigger, true);
-    document.addEventListener('click', openFromDetailsTrigger, true);
-
-    return () => {
-      document.removeEventListener('pointerdown', openFromDetailsTrigger, true);
-      document.removeEventListener('mousedown', openFromDetailsTrigger, true);
-      document.removeEventListener('touchstart', openFromDetailsTrigger, true);
-      document.removeEventListener('pointerup', openFromDetailsTrigger, true);
-      document.removeEventListener('click', openFromDetailsTrigger, true);
-    };
-  }, [cars]);
+  const filteredCars = cars;
+  const sortedFilteredCars = cars;
+  const displayedCars = cars;
+  const hasMoreCars = page < pageCount;
 
   const hasActiveFilters = Object.keys(activeFilters).length > 0;
   const inventoryInsights = useMemo(() => {
@@ -1707,7 +1527,7 @@ export default function FeaturedCars() {
             <div className="flex items-center gap-3 mb-1">
               <h2 className="text-2xl font-bold text-white sm:text-3xl" suppressHydrationWarning>Cars currently listed</h2>
               <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-400 text-xs font-medium" suppressHydrationWarning>
-                {filteredCars.length}
+                {totalResults}
               </Badge>
             </div>
             <p className="text-sm text-slate-500" suppressHydrationWarning>
@@ -1733,6 +1553,8 @@ export default function FeaturedCars() {
               className="h-9 appearance-none rounded-lg border border-white/[0.08] bg-white/[0.03] px-3 pr-8 text-xs text-white outline-none cursor-pointer hover:border-white/15 focus:border-[#D7B56D]/50 focus:ring-2 focus:ring-[#D7B56D]/20"
             >
               <option value="newest" className="bg-[#0f172a]">Newest</option>
+              <option value="oldest" className="bg-[#0f172a]">Oldest</option>
+              <option value="featured" className="bg-[#0f172a]">Featured</option>
               <option value="price_asc" className="bg-[#0f172a]">Price ↑</option>
               <option value="price_desc" className="bg-[#0f172a]">Price ↓</option>
               <option value="km_asc" className="bg-[#0f172a]">KM ↑</option>
@@ -1786,11 +1608,26 @@ export default function FeaturedCars() {
           >
             <span className="text-xs text-slate-400">Filters:</span>
             {activeFilters.brand && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.brand}</Badge>}
+            {activeFilters.model && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.model}</Badge>}
             {activeFilters.fuelType && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.fuelType}</Badge>}
+            {activeFilters.transmission && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.transmission}</Badge>}
+            {activeFilters.ownerType && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.ownerType}</Badge>}
+            {activeFilters.location && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.location}</Badge>}
             {activeFilters.category && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.category}</Badge>}
+            {activeFilters.tags && <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>{activeFilters.tags}</Badge>}
             {(activeFilters.minPrice !== undefined || activeFilters.maxPrice !== undefined) && (
               <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>
                 {formatPrice(activeFilters.minPrice || 0)} - {activeFilters.maxPrice ? formatPrice(activeFilters.maxPrice as number) : '∞'}
+              </Badge>
+            )}
+            {(activeFilters.minKm !== undefined || activeFilters.maxKm !== undefined) && (
+              <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>
+                {activeFilters.minKm ? formatKM(activeFilters.minKm) : 'Any'} - {activeFilters.maxKm ? formatKM(activeFilters.maxKm) : 'Any'} km
+              </Badge>
+            )}
+            {(activeFilters.minYear !== undefined || activeFilters.maxYear !== undefined) && (
+              <Badge variant="outline" className="border-white/10 bg-white/[0.03] text-slate-300 text-xs" suppressHydrationWarning>
+                {activeFilters.minYear ?? 'Any'} - {activeFilters.maxYear ?? 'Any'}
               </Badge>
             )}
             <Button
@@ -1851,7 +1688,7 @@ export default function FeaturedCars() {
               className="mb-6 overflow-hidden lg:hidden"
               suppressHydrationWarning
             >
-              <FilterSidebar cars={cars} />
+              <FilterSidebar models={models} locations={locations} />
             </motion.div>
           )}
         </AnimatePresence>
@@ -1860,7 +1697,7 @@ export default function FeaturedCars() {
         <div className="grid gap-6 lg:grid-cols-[260px_1fr]">
           {/* Desktop sticky sidebar */}
           <div className="hidden lg:block">
-            <FilterSidebar cars={cars} />
+            <FilterSidebar models={models} locations={locations} />
           </div>
 
           {/* Grid */}
@@ -1964,11 +1801,7 @@ export default function FeaturedCars() {
               <>
                 {/* Results count */}
                 <p className="mb-4 text-xs text-slate-500" suppressHydrationWarning>
-                  {showAll ? (
-                    <>Showing all <span className="text-white font-medium">{sortedFilteredCars.length}</span> {sortedFilteredCars.length === 1 ? 'car' : 'cars'}</>
-                  ) : (
-                    <>Showing <span className="text-white font-medium">1–{Math.min(9, sortedFilteredCars.length)}</span> of <span className="text-white font-medium">{sortedFilteredCars.length}</span> cars</>
-                  )}
+                  Showing <span className="text-white font-medium">{Math.min(cars.length, totalResults)}</span> of <span className="text-white font-medium">{totalResults}</span> cars
                 </p>
                 <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   {displayedCars.map((car, i) => (
@@ -1990,9 +1823,9 @@ export default function FeaturedCars() {
                       variant="outline"
                       suppressHydrationWarning
                       className="border-[#D7B56D]/30 text-[#D7B56D] hover:bg-[#D7B56D]/10 hover:text-[#D7B56D] hover:border-[#D7B56D]/50 text-sm font-medium"
-                      onClick={() => setShowAll(!showAll)}
+                      onClick={() => setPage((current) => Math.min(current + 1, pageCount))}
                     >
-                      {showAll ? 'Show Less' : `Load More (${sortedFilteredCars.length - 9} more)`}
+                      {loading ? 'Loading…' : `Load More (${totalResults - cars.length} more)`}
                     </Button>
                   </div>
                 )}

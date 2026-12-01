@@ -15,6 +15,12 @@ model Admin {
   token     String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  assignedLeads Lead[]         @relation("LeadAssignee")
+  followUps      LeadFollowUp[] @relation("FollowUpAssignee")
+  leadActivities LeadActivity[] @relation("LeadActivityActor")
+  activities    AdminActivity[]
+  carStatusChanges CarStatusHistory[] @relation("CarStatusActor")
 }
 
 model Car {
@@ -42,12 +48,14 @@ model Car {
   bodyType     String   @default("")  // D7: Hatchback / Sedan / SUV / MUV / Luxury / Electric
   images       String   @default("")  // JSON array of image paths
   active       Boolean  @default(true)
+  status       String?  // available | reserved | sold | archived; null preserves legacy active-only rows
   featuredUntil DateTime? // D7: time-bound featured status (null = not featured, or use tags)
   views        Int      @default(0)
   callClicks   Int      @default(0)
   whatsappClicks Int    @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
+  statusHistory CarStatusHistory[]
 
   @@index([brand])
   @@index([price])
@@ -56,6 +64,7 @@ model Car {
   @@index([location])
   @@index([createdAt])
   @@index([bodyType])
+  @@index([status])
 }
 
 model NewsletterSubscriber {
@@ -84,6 +93,7 @@ model Testimonial {
 model Lead {
   id         String   @id @default(cuid())
   type       String   @default("test_drive")  // test_drive | callback | general
+  source     String   @default("website") // website | vehicle_detail_page | whatsapp | phone | manual
   name       String
   email      String   @default("")
   phone      String
@@ -91,13 +101,21 @@ model Lead {
   carName    String   @default("")  // denormalised for display even if car is deleted
   message    String   @default("")
   preferredDate String @default("")  // ISO date string for test drive
-  status     String   @default("new")  // new | contacted | closed
+  status     String   @default("new")  // new | contacted | interested | negotiation | converted | lost; legacy: closed, qualified
+  assignedAdminId String?
+  archivedAt DateTime?
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+
+  assignedAdmin Admin?         @relation("LeadAssignee", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+  followUps     LeadFollowUp[]
+  activities    LeadActivity[]
 
   @@index([type])
   @@index([status])
   @@index([createdAt])
+  @@index([assignedAdminId, status])
+  @@index([archivedAt, createdAt])
 }
 
 // C1 — Customer sell/trade valuation inquiries
@@ -205,4 +223,66 @@ model PriceHistory {
 
   @@index([carId])
   @@index([recordedAt])
+}
+
+model CarStatusHistory {
+  id         String   @id @default(cuid())
+  carId      String
+  actorId    String?
+  fromStatus String?
+  toStatus   String
+  note       String   @default("")
+  createdAt  DateTime @default(now())
+
+  car   Car    @relation(fields: [carId], references: [id], onDelete: Restrict)
+  actor Admin? @relation("CarStatusActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([carId, createdAt])
+  @@index([actorId, createdAt])
+}
+
+model LeadFollowUp {
+  id              String    @id @default(cuid())
+  leadId          String
+  assignedAdminId String?
+  dueAt           DateTime?
+  note            String    @default("")
+  status          String    @default("pending") // pending | completed | cancelled
+  completedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  lead          Lead   @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  assignedAdmin Admin? @relation("FollowUpAssignee", fields: [assignedAdminId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, status, dueAt])
+  @@index([assignedAdminId, status, dueAt])
+}
+
+model LeadActivity {
+  id        String   @id @default(cuid())
+  leadId    String
+  actorId   String?
+  action    String
+  detail    String   @default("")
+  createdAt DateTime @default(now())
+
+  lead  Lead   @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  actor Admin? @relation("LeadActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([leadId, createdAt])
+}
+
+model AdminActivity {
+  id         String   @id @default(cuid())
+  adminId    String?
+  action     String
+  entityType String
+  entityId   String
+  createdAt  DateTime @default(now())
+
+  admin Admin? @relation(fields: [adminId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId, createdAt])
 }

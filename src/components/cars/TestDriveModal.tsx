@@ -137,7 +137,7 @@ export default function TestDriveModal({ car, onClose }: TestDriveModalProps) {
       }
 
       setSubmitState('success');
-      toast.success('Test drive booked!');
+      toast.success('Test drive request received');
     } catch (err) {
       setSubmitState('idle');
       const msg = err instanceof Error ? err.message : 'Booking failed.';
@@ -333,7 +333,7 @@ export default function TestDriveModal({ car, onClose }: TestDriveModalProps) {
                         Booking...
                       </>
                     ) : (
-                      'Confirm Test Drive'
+                      'Request a Test Drive'
                     )}
                   </Button>
 
@@ -371,7 +371,7 @@ function SuccessView({ onClose }: { onClose: () => void }) {
       </motion.div>
 
       <h3 className="text-xl font-semibold text-white sm:text-2xl">
-        Test Drive Booked!
+        Request received
       </h3>
       <p className="mt-2 max-w-xs text-sm text-slate-400">
         We&apos;ll call you within 24 hours to confirm the date and time.
