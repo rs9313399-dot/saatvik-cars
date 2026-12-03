@@ -628,19 +628,19 @@ export default function AdminPanel() {
                                   className="h-4 w-4 shrink-0 accent-[#D7B56D]"
                                 />
                                 {/* Car image */}
-                                <div className="h-16 w-20 shrink-0 rounded-lg bg-[#111827] overflow-hidden border border-white/[0.04]">
-                                  {imgSrc ? (
+                                <div className="relative h-16 w-20 shrink-0 overflow-hidden rounded-lg border border-white/[0.04] bg-[#111827]">
+                                  <div className="absolute inset-0 flex items-center justify-center">
+                                    <Car className="h-6 w-6 text-slate-700" />
+                                  </div>
+                                  {imgSrc && (
                                     <img
                                       src={imgSrc}
                                       alt={car.name}
-                                      className="h-full w-full object-cover"
+                                      className="relative z-10 h-full w-full object-cover"
                                       loading="lazy"
+                                      onError={(event) => event.currentTarget.classList.add('hidden')}
                                       suppressHydrationWarning
                                     />
-                                  ) : (
-                                    <div className="flex h-full w-full items-center justify-center">
-                                      <Car className="h-6 w-6 text-slate-700" />
-                                    </div>
                                   )}
                                 </div>
 
