@@ -19,22 +19,26 @@ export type CarShareInput = Pick<
 
 export function buildCarShareText(car: CarShareInput): string {
   const lines = [
-    `🚗 *${car.year} ${car.name}*`,
-    `💰 Price: *${formatPrice(car.price)}*`,
-    `⛽ ${car.fuelType} | ⚙️ ${car.transmission}`,
-    `🛣️ ${formatKM(car.kmDriven)} | 👤 ${car.ownerType}`,
+    '*Saatvik Cars*',
+    '',
+    `*${car.year} ${car.name}*`,
+    '',
+    `Price: ${formatPrice(car.price)}`,
+    `Fuel / Transmission: ${car.fuelType} | ${car.transmission}`,
+    `Kilometers Driven: ${formatKM(car.kmDriven)}`,
+    `Ownership: ${car.ownerType}`,
   ];
 
-  if (car.rto.trim()) lines.push(`📄 RTO: ${car.rto}`);
-  if (car.insurance.trim()) lines.push(`🛡️ Insurance: ${car.insurance}`);
-  if (car.location.trim()) lines.push(`📍 ${car.location}`);
-  if (car.contactPhone.trim()) lines.push(`📞 ${car.contactPhone}`);
+  if (car.rto.trim()) lines.push(`RTO: ${car.rto}`);
+  if (car.insurance.trim()) lines.push(`Insurance: ${car.insurance}`);
+  if (car.location.trim()) lines.push(`Location: ${car.location}`);
 
   lines.push(
     '',
-    'Full details & photos: https://saatvik-cars.vercel.app/',
-    '- Saatvik Cars',
+    'Full details and photos:',
+    'https://saatvik-cars.vercel.app/',
   );
+  if (car.contactPhone.trim()) lines.push('', `Contact: ${car.contactPhone}`);
 
   return lines.join('\n');
 }
