@@ -179,7 +179,7 @@ export async function PUT(
       if (statusChanged && nextStatus !== currentStatus) {
         await recordCarStatusChange(transaction, {
           carId: id,
-          adminId: admin.id,
+          actorId: admin.id,
           fromStatus: currentStatus,
           toStatus: nextStatus,
           note: typeof body.statusNote === 'string' ? body.statusNote : '',
@@ -232,7 +232,7 @@ export async function DELETE(
       if (getCarStatus(existingCar.status, existingCar.active) !== 'archived') {
         await recordCarStatusChange(transaction, {
           carId: id,
-          adminId: admin.id,
+          actorId: admin.id,
           fromStatus: getCarStatus(existingCar.status, existingCar.active),
           toStatus: 'archived',
           note: 'Archived from inventory',
@@ -311,7 +311,7 @@ export async function PATCH(
       if (status !== currentStatus) {
         await recordCarStatusChange(transaction, {
           carId: id,
-          adminId: admin.id,
+          actorId: admin.id,
           fromStatus: currentStatus,
           toStatus: status,
           note: typeof body.statusNote === 'string' ? body.statusNote : '',

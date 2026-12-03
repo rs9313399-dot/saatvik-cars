@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { CarStatus } from '@/lib/types';
 import type { db } from '@/lib/db';
 
@@ -36,16 +37,21 @@ export async function recordCarStatusChange(
   transaction: Pick<typeof db, 'carStatusHistory'>,
   input: {
     carId: string;
-    adminId: string;
+    actorId: string;
     fromStatus: CarStatus | null;
     toStatus: CarStatus;
     note?: string;
   },
 ): Promise<void> {
+  const data = {
+    carId: input.carId,
+    actorId: input.actorId,
+    fromStatus: input.fromStatus,
+    toStatus: input.toStatus,
+    note: input.note ?? '',
+  } satisfies Prisma.CarStatusHistoryUncheckedCreateInput;
+
   await transaction.carStatusHistory.create({
-    data: {
-      ...input,
-      note: input.note ?? '',
-    },
+    data,
   });
 }

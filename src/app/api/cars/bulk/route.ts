@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest) {
         });
         await recordCarStatusChange(transaction, {
           carId: car.id,
-          adminId: admin.id,
+          actorId: admin.id,
           fromStatus,
           toStatus: status,
           note: typeof note === 'string' ? note : '',

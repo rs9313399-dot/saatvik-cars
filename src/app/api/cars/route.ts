@@ -297,7 +297,7 @@ export async function POST(request: NextRequest) {
       });
       await recordCarStatusChange(transaction, {
         carId: created.id,
-        adminId: admin.id,
+        actorId: admin.id,
         fromStatus: null,
         toStatus: nextStatus,
         note: 'Listing created',
