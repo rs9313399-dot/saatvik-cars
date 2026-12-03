@@ -592,7 +592,8 @@ export default function SellValuationModal() {
                             id={`${idPhotos}-hint`}
                             className="text-xs text-slate-500"
                           >
-                            Add a few photos to help with the valuation.
+                            Photo names are saved with your request. We&apos;ll
+                            ask you to share the images if needed.
                           </p>
                           {photos.length > 0 && (
                             <ul className="space-y-2">
