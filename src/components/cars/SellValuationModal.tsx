@@ -1,9 +1,17 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Car,
+  Camera,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -27,10 +35,16 @@ import { toast } from 'sonner';
 import { useStore } from '@/lib/store';
 import { formatPrice } from '@/lib/helpers';
 import { estimateCarValue } from '@/lib/valuation';
-import { ALL_BRANDS, BUSINESS } from '@/lib/business';
+import {
+  ALL_BRANDS,
+  BUSINESS,
+  FUEL_TYPES,
+  TRANSMISSIONS,
+} from '@/lib/business';
 
 const YEARS = Array.from({ length: 17 }, (_, index) => 2026 - index);
 const PHONE_RE = /^[6-9]\d{9}$/;
+const MAX_PHOTOS = 10;
 const STEP_LABELS = ['Car details', 'Contact'] as const;
 
 export default function SellValuationModal() {
@@ -41,17 +55,24 @@ export default function SellValuationModal() {
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [year, setYear] = useState('');
+  const [fuelType, setFuelType] = useState('');
+  const [transmission, setTransmission] = useState('');
   const [kmDriven, setKmDriven] = useState('');
+  const [photos, setPhotos] = useState<File[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const id = useId();
   const idBrand = `${id}-brand`;
   const idModel = `${id}-model`;
   const idYear = `${id}-year`;
+  const idFuel = `${id}-fuel`;
+  const idTransmission = `${id}-transmission`;
   const idKm = `${id}-km`;
   const idName = `${id}-name`;
   const idPhone = `${id}-phone`;
+  const idPhotos = `${id}-photos`;
 
   const estimate = useMemo(() => {
     if (!brand || !model.trim() || !year || !kmDriven) return null;
@@ -61,10 +82,11 @@ export default function SellValuationModal() {
       brand,
       model: model.trim(),
       year: Number(year),
+      fuelType,
       kmDriven: km,
       condition: 'Good',
     });
-  }, [brand, model, year, kmDriven]);
+  }, [brand, model, year, fuelType, kmDriven]);
 
   useEffect(() => {
     if (!sellValuationOpen) return;
@@ -82,7 +104,10 @@ export default function SellValuationModal() {
     setBrand('');
     setModel('');
     setYear('');
+    setFuelType('');
+    setTransmission('');
     setKmDriven('');
+    setPhotos([]);
     setCustomerName('');
     setPhone('');
   }, []);
@@ -118,6 +143,30 @@ export default function SellValuationModal() {
       Number(kmDriven) >= 0 &&
       Number(kmDriven) <= 1_000_000
   );
+
+  const handleFiles = useCallback(
+    (files: FileList | null) => {
+      if (!files?.length) return;
+      const imageFiles = Array.from(files).filter((file) =>
+        file.type.startsWith('image/')
+      );
+      const remaining = Math.max(0, 10 - photos.length);
+      const added = imageFiles.slice(0, remaining);
+
+      if (imageFiles.length < files.length) {
+        toast.message('Non-image files were skipped.');
+      }
+      if (imageFiles.length > remaining) {
+        toast.error('You can add up to 10 photos.');
+      }
+      if (added.length) setPhotos((current) => [...current, ...added]);
+    },
+    [photos.length]
+  );
+
+  const removePhoto = useCallback((index: number) => {
+    setPhotos((current) => current.filter((_, itemIndex) => itemIndex !== index));
+  }, []);
 
   const handleContinue = useCallback(() => {
     if (!brand) {
@@ -166,8 +215,11 @@ export default function SellValuationModal() {
           brand,
           model: model.trim(),
           year: Number(year),
+          fuelType,
+          transmission,
           kmDriven: Number(kmDriven),
           condition: 'Good',
+          photos: photos.map((photo) => photo.name),
         }),
       });
 
@@ -189,7 +241,18 @@ export default function SellValuationModal() {
     } finally {
       setLoading(false);
     }
-  }, [brand, customerName, estimate, kmDriven, model, phone, year]);
+  }, [
+    brand,
+    customerName,
+    estimate,
+    fuelType,
+    kmDriven,
+    model,
+    photos,
+    phone,
+    transmission,
+    year,
+  ]);
 
   const handleBrowseCars = useCallback(() => {
     handleClose();
@@ -335,8 +398,8 @@ export default function SellValuationModal() {
                         transition={{ duration: 0.2, ease: 'easeOut' }}
                         className="space-y-5"
                       >
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-1.5">
+                        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idBrand} className="text-sm text-slate-200">
                               Brand <RequiredMark />
                             </Label>
@@ -356,7 +419,7 @@ export default function SellValuationModal() {
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idModel} className="text-sm text-slate-200">
                               Model <RequiredMark />
                             </Label>
@@ -368,7 +431,7 @@ export default function SellValuationModal() {
                               className="h-11 border-white/[0.08] bg-white/[0.03] text-white placeholder:text-slate-500"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idYear} className="text-sm text-slate-200">
                               Year <RequiredMark />
                             </Label>
@@ -388,7 +451,59 @@ export default function SellValuationModal() {
                               </SelectContent>
                             </Select>
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="min-w-0 space-y-1.5">
+                            <Label htmlFor={idFuel} className="text-sm text-slate-200">
+                              Fuel type{' '}
+                              <span className="text-xs font-normal text-slate-500">
+                                (optional)
+                              </span>
+                            </Label>
+                            <Select value={fuelType} onValueChange={setFuelType}>
+                              <SelectTrigger
+                                id={idFuel}
+                                className="h-11 w-full border-white/[0.08] bg-white/[0.03] text-sm text-white data-[placeholder]:text-slate-500"
+                              >
+                                <SelectValue placeholder="Select fuel type" />
+                              </SelectTrigger>
+                              <SelectContent className="z-[200] max-h-72 border-white/10 bg-[#0f172a] text-slate-200">
+                                {FUEL_TYPES.map((item) => (
+                                  <SelectItem key={item} value={item}>
+                                    {item}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="min-w-0 space-y-1.5">
+                            <Label
+                              htmlFor={idTransmission}
+                              className="text-sm text-slate-200"
+                            >
+                              Transmission{' '}
+                              <span className="text-xs font-normal text-slate-500">
+                                (optional)
+                              </span>
+                            </Label>
+                            <Select
+                              value={transmission}
+                              onValueChange={setTransmission}
+                            >
+                              <SelectTrigger
+                                id={idTransmission}
+                                className="h-11 w-full border-white/[0.08] bg-white/[0.03] text-sm text-white data-[placeholder]:text-slate-500"
+                              >
+                                <SelectValue placeholder="Select transmission" />
+                              </SelectTrigger>
+                              <SelectContent className="z-[200] max-h-72 border-white/10 bg-[#0f172a] text-slate-200">
+                                {TRANSMISSIONS.map((item) => (
+                                  <SelectItem key={item} value={item}>
+                                    {item}
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </div>
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idKm} className="text-sm text-slate-200">
                               Kilometres driven <RequiredMark />
                             </Label>
@@ -430,9 +545,80 @@ export default function SellValuationModal() {
                           <p className="text-xs text-slate-400">
                             {Number(kmDriven).toLocaleString('en-IN')} km
                           </p>
+                          {(fuelType || transmission) && (
+                            <p className="text-xs text-slate-400">
+                              {[fuelType, transmission].filter(Boolean).join(' · ')}
+                            </p>
+                          )}
                         </div>
-                        <div className="grid gap-4 sm:grid-cols-2">
-                          <div className="space-y-1.5">
+                        <div className="space-y-2">
+                          <Label
+                            className="text-sm text-slate-200"
+                          >
+                            Car photos{' '}
+                            <span className="text-xs font-normal text-slate-500">
+                              (optional)
+                            </span>
+                          </Label>
+                          <input
+                            ref={fileInputRef}
+                            id={idPhotos}
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            capture="environment"
+                            onChange={(event) => {
+                              handleFiles(event.target.files);
+                              event.target.value = '';
+                            }}
+                            className="sr-only"
+                            aria-hidden="true"
+                            tabIndex={-1}
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => fileInputRef.current?.click()}
+                            disabled={photos.length >= MAX_PHOTOS}
+                            aria-label="Add car photos"
+                            aria-describedby={`${idPhotos}-hint`}
+                            className="h-11 w-full justify-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 text-sm text-slate-200 hover:bg-white/[0.06] disabled:opacity-50"
+                          >
+                            <Camera className="h-4 w-4 text-[#D7B56D]" />
+                            Add photos
+                            {photos.length > 0 && ` (${photos.length}/${MAX_PHOTOS})`}
+                          </Button>
+                          <p
+                            id={`${idPhotos}-hint`}
+                            className="text-xs text-slate-500"
+                          >
+                            Add a few photos to help with the valuation.
+                          </p>
+                          {photos.length > 0 && (
+                            <ul className="space-y-2">
+                              {photos.map((photo, index) => (
+                                <li
+                                  key={`${photo.name}-${index}`}
+                                  className="flex items-center justify-between gap-3 rounded-lg bg-white/[0.03] px-3 py-2 text-sm text-slate-300"
+                                >
+                                  <span className="min-w-0 truncate">
+                                    {photo.name}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => removePhoto(index)}
+                                    aria-label={`Remove ${photo.name}`}
+                                    className="shrink-0 text-slate-400 hover:text-white"
+                                  >
+                                    <X className="h-4 w-4" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                        <div className="grid min-w-0 gap-4 sm:grid-cols-2">
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idName} className="text-sm text-slate-200">
                               Name <RequiredMark />
                             </Label>
@@ -445,7 +631,7 @@ export default function SellValuationModal() {
                               className="h-11 border-white/[0.08] bg-white/[0.03] text-white placeholder:text-slate-500"
                             />
                           </div>
-                          <div className="space-y-1.5">
+                          <div className="min-w-0 space-y-1.5">
                             <Label htmlFor={idPhone} className="text-sm text-slate-200">
                               Mobile number <RequiredMark />
                             </Label>
